@@ -9,7 +9,7 @@ export interface JoinOptions {
   roomId: string;
   playerId: string;
   name?: string;
-  starter?: "druid" | "warrior";
+  starter?: string;
   deckCode?: string;
 }
 

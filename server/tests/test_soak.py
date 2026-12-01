@@ -1,6 +1,6 @@
 """Soak: a random bot plays only moves from the server's legal list; replay must be identical.
 
-Two deck sources: the two starter decks, and random legal decks from the whole release pool.
+Two deck sources: pairs of the ready-made starter decks, and random legal decks from the whole release pool.
 Raise the game counts with SOAK_GAMES / SOAK_DECK_GAMES.
 """
 import json
@@ -25,8 +25,10 @@ MAX_ACTIONS = 600
 
 
 def starter_decks(seed):
-    (h1, d1), (h2, d2) = ((STARTERS[k][1].default_hero, starter_card_ids(POOL, k)) for k in ("druid", "warrior"))
-    return (h2, d2, h1, d1) if seed % 2 else (h1, d1, h2, d2)
+    """A random pairing of the ready-made decks (seed 0 is always the original druid vs warrior)."""
+    keys = ("druid", "warrior") if seed == 0 else random.Random(seed).sample(sorted(STARTERS), 2)
+    (h1, d1), (h2, d2) = ((STARTERS[k][1].default_hero, starter_card_ids(POOL, k)) for k in keys)
+    return h1, d1, h2, d2
 
 
 def random_deck(rng, card_class):

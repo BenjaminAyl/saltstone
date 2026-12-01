@@ -10,6 +10,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from card_pool import build_pool
 from protocol import error
 from rooms import RoomManager
+from starter_decks import STARTERS
 
 app = FastAPI(title="saltstone")
 pool = build_pool()
@@ -23,6 +24,12 @@ manager = RoomManager(
 @app.get("/health")
 async def health() -> dict[str, object]:
     return {"ok": True, "pool_size": len(pool), "rooms": len(manager.rooms)}
+
+
+@app.get("/api/starters")
+async def starters() -> list[dict[str, str]]:
+    """The ready-made decks a player can join with ({"type": "join", "starter": key})."""
+    return [{"key": key, "name": name, "class": cls.name} for key, (name, cls, _) in STARTERS.items()]
 
 
 @app.websocket("/ws/{room_id}/{player_id}")

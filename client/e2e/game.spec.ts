@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import {
-  activePage, banner, center, dragMouse, endTurn, idle, openLobby, playOneByClick, startMatch,
+  activePage, banner, center, dragMouse, endTurn, idle, join, openLobby, playOneByClick, startMatch,
 } from "./helpers";
 
 test("two players trade turns, play cards and never see each other's hand", async ({ browser }) => {
@@ -76,4 +76,17 @@ test("drag a card from hand to the board, then attack with the targeting arrow",
   }
   expect(dragged, "a card was played by dragging it onto the board").toBe(true);
   expect(attacked, "an attack was made with the targeting arrow").toBe(true);
+});
+
+test("the lobby offers every Classic deck and two of them start a game", async ({ browser }) => {
+  const room = `decks-${Date.now()}`;
+  const a = await (await browser.newContext()).newPage();
+  const b = await (await browser.newContext()).newPage();
+  await openLobby(a);
+  const options = a.getByTestId("starter-select").locator("option");
+  await expect(options).toHaveCount(12); // 11 decks + "Random deck"
+  await join(a, room, "zoo", "Alice");
+  await join(b, room, "freeze_mage", "Bob");
+  await expect(a.getByTestId("confirm-mulligan")).toBeVisible();
+  await expect(b.getByTestId("confirm-mulligan")).toBeVisible();
 });

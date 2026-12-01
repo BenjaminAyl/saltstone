@@ -12,11 +12,12 @@ export async function openLobby(page: Page) {
   await page.getByTestId("skip-import").click();
 }
 
-export async function join(page: Page, room: string, deck: "druid" | "warrior", name: string) {
+/** Join a room with one of the ready-made decks (its key, e.g. "druid", "zoo"). */
+export async function join(page: Page, room: string, deck: string, name: string) {
   await openLobby(page);
   await page.getByTestId("room-input").fill(room);
   await page.getByTestId("name-input").fill(name);
-  await page.getByTestId(`deck-${deck}`).check();
+  await page.getByTestId("starter-select").selectOption(deck);
   await page.getByTestId("join").click();
 }
 

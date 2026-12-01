@@ -82,3 +82,11 @@ def test_reconnect_gets_snapshot_and_hidden_info_holds(client):
             assert "hand" in snap["state"]["me"]
             assert "hand" not in snap["state"]["opponent"]
             assert snap["state"]["opponent"]["hand_count"] > 0
+
+
+def test_starters_endpoint_lists_every_deck(client):
+    from starter_decks import STARTERS
+
+    listed = client.get("/api/starters").json()
+    assert [d["key"] for d in listed] == list(STARTERS)
+    assert {"key": "zoo", "name": "Zoo Warlock", "class": "WARLOCK"} in listed

@@ -17,6 +17,14 @@ function stored(key: string, make: () => string): string {
 }
 const rand = () => Math.random().toString(36).slice(2, 8);
 
+interface Starter { key: string; name: string; class: string }
+// Used until the server's list arrives (or if it can't be fetched).
+const FALLBACK_STARTERS: Starter[] = [
+  { key: "druid", name: "Midrange Druid", class: "DRUID" },
+  { key: "warrior", name: "Control Warrior", class: "WARRIOR" },
+];
+const title = (s: string) => s[0] + s.slice(1).toLowerCase();
+
 interface Props {
   status: Status;
   room: RoomInfo | null;
@@ -30,7 +38,14 @@ interface Props {
 export function Lobby({ status, room, error, onJoin, onOpenBuilder, presetCode }: Props) {
   const [roomId, setRoomId] = useState(() => new URLSearchParams(location.search).get("room") ?? `room-${rand()}`);
   const [name, setName] = useState(() => stored("saltstone.name", () => "Player"));
-  const [deckMode, setDeckMode] = useState<"druid" | "warrior" | "code">(presetCode ? "code" : "druid");
+  const [deckMode, setDeckMode] = useState<"starter" | "code">(presetCode ? "code" : "starter");
+  const [starters, setStarters] = useState<Starter[]>(FALLBACK_STARTERS);
+  const [starter, setStarter] = useState("druid");
+  useEffect(() => {
+    void fetch("/api/starters").then((r) => (r.ok ? r.json() : null)).then((list) => list && setStarters(list))
+      .catch(() => undefined);
+  }, []);
+  const classes = [...new Set(starters.map((s) => s.class))];
   const [code, setCode] = useState(presetCode ?? "");
   const [saved, setSaved] = useState<SavedDeck[]>([]);
   useEffect(() => { void listDecks().then(setSaved).catch(() => undefined); }, []);
@@ -51,12 +66,24 @@ export function Lobby({ status, room, error, onJoin, onOpenBuilder, presetCode }
       </label>
       <fieldset className="text-sm space-y-1">
         <legend className="mb-1">Deck</legend>
-        {(["druid", "warrior", "code"] as const).map((m) => (
-          <label key={m} className="flex items-center gap-2">
-            <input type="radio" name="deck" checked={deckMode === m} onChange={() => setDeckMode(m)} data-testid={`deck-${m}`} />
-            {m === "druid" ? "Classic Midrange Druid" : m === "warrior" ? "Classic Control Warrior" : "Paste a deck code"}
-          </label>
-        ))}
+        <label className="flex items-center gap-2">
+          <input type="radio" name="deck" checked={deckMode === "starter"} onChange={() => setDeckMode("starter")} data-testid="deck-starter" />
+          Classic deck
+        </label>
+        <select value={starter} data-testid="starter-select" disabled={deckMode !== "starter"}
+          onChange={(e) => setStarter(e.target.value)}
+          className="w-full px-2 py-1 rounded bg-stone-800 border border-stone-600 disabled:opacity-50">
+          <option value="random">Random deck</option>
+          {classes.map((cls) => (
+            <optgroup key={cls} label={title(cls)}>
+              {starters.filter((s) => s.class === cls).map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}
+            </optgroup>
+          ))}
+        </select>
+        <label className="flex items-center gap-2">
+          <input type="radio" name="deck" checked={deckMode === "code"} onChange={() => setDeckMode("code")} data-testid="deck-code" />
+          Paste a deck code
+        </label>
         {saved.length > 0 && (
           <select data-testid="saved-select" value="" onChange={(e) => {
             const d = saved.find((x) => String(x.id) === e.target.value);
@@ -74,7 +101,9 @@ export function Lobby({ status, room, error, onJoin, onOpenBuilder, presetCode }
       </fieldset>
       <button disabled={joined} data-testid="join" onClick={() => onJoin({
         roomId: roomId.trim(), playerId, name,
-        ...(deckMode === "code" ? { deckCode: code.trim() } : { starter: deckMode }),
+        ...(deckMode === "code"
+          ? { deckCode: code.trim() }
+          : { starter: starter === "random" ? starters[Math.floor(Math.random() * starters.length)].key : starter }),
       })} className="w-full py-2 rounded bg-emerald-600 disabled:opacity-50 font-semibold">
         {joined ? "Waiting for an opponent…" : "Join room"}
       </button>

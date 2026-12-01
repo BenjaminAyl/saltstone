@@ -45,7 +45,7 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    proxy: { "/ws": { target: "ws://localhost:8000", ws: true } },
+    proxy: { "/ws": { target: "ws://localhost:8000", ws: true }, "/api": "http://localhost:8000" },
   },
   test: {
     environment: "jsdom",
