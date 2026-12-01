@@ -1,0 +1,29 @@
+# saltstone
+
+A private, non-commercial Classic-era card game web client for playing with friends.
+Python rules server (FastAPI + a Fireplace engine) and a React/TypeScript client.
+
+**This repository contains no copyrighted art, audio, fonts or card databases.**
+Everything of that kind is fetched locally into the gitignored `data/` and `assets/`
+folders, and each player loads their own asset pack in the browser.
+
+## Server
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r server/requirements.txt
+python tools/setup_engine.py      # clones the engine + real card data into data/
+cd server && python -m pytest -q  # 41 tests, includes a seeded random-play soak
+uvicorn main:app --reload         # WebSocket: /ws/{room_id}/{player_id}
+```
+
+More soak games: `SOAK_GAMES=300 python -m pytest tests/test_soak.py`.
+
+Join a room by sending `{"type": "join", "deck_code": "<deck code>"}`
+or `{"type": "join", "starter": "druid" | "warrior"}`.
+
+## Layout
+
+- `server/` rules, protocol, rooms, serialization, tests
+- `client/` React + TypeScript UI (in progress)
+- `tools/` setup and (planned) asset-pack builder
