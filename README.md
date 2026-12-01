@@ -10,7 +10,7 @@ folders, and each player loads their own asset pack in the browser.
 ## Quick start
 
 ```bash
-git clone -b initial-scaffold https://github.com/BenjaminAyl/saltstone.git
+git clone https://github.com/BenjaminAyl/saltstone.git
 cd saltstone
 ./boot.sh
 ```
