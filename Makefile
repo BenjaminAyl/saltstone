@@ -1,6 +1,6 @@
 .PHONY: dev test lint pack
 dev:
-	cd server && uvicorn main:app --reload & cd client && npm run dev
+	./boot.sh
 test:
 	cd server && python -m pytest -q
 	cd client && npm test --silent

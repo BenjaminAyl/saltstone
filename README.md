@@ -7,6 +7,22 @@ Python rules server (FastAPI + a Fireplace engine) and a React/TypeScript client
 Everything of that kind is fetched locally into the gitignored `data/` and `assets/`
 folders, and each player loads their own asset pack in the browser.
 
+## Quick start
+
+```bash
+git clone -b initial-scaffold https://github.com/BenjaminAyl/saltstone.git
+cd saltstone
+./boot.sh
+```
+
+That checks you have Python 3.11+ and Node 18+, installs everything (including the game engine
+and its card data), and starts the game at http://localhost:5173. It is safe to re-run.
+Open it in two tabs and join the same room. Options: `--lan` (let friends on your network
+join), `--pack` (also build the asset pack with art), `--no-run` (set up only). On Windows, run
+it inside WSL.
+
+The rest of this file is the manual version of the same steps.
+
 ## Server
 
 ```bash
