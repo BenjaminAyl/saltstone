@@ -23,3 +23,7 @@ client/dist/
 # Misc
 .env
 .DS_Store
+
+# Playwright
+test-results/
+playwright-report/
