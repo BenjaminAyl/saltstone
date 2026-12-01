@@ -114,7 +114,7 @@ describe("sunwell helpers", () => {
 
 describe("sunwell browser shims", () => {
   it("inlines linebreak's trie instead of reading it with fs", async () => {
-    const { inlineLinebreakTrie } = await import("../../vite.config");
+    const { inlineLinebreakTrie } = await import("../../build/inlineLinebreak");
     const src = "fs = require('fs'); data = base64.toByteArray(fs.readFileSync(__dirname + '/classes.trie', 'base64'));";
     const out = inlineLinebreakTrie(src, "QUJD");
     expect(out).not.toContain("readFileSync");
