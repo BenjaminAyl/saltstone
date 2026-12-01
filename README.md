@@ -37,6 +37,18 @@ with `cards.json`, `art/`, `frames/`, `audio/`) is stored in the browser's Index
 Space skips animations. Cards can be clicked or dragged; dragging from an attacker or
 a targeted card draws the targeting arrow.
 
+## Docker
+
+```bash
+docker compose up --build        # http://localhost:8080
+```
+
+`server/Dockerfile` bundles the engine and the real card data it fetches at build time, so keep
+that image private (never push it to a public registry). `client/Dockerfile` builds the app and
+serves it with nginx, which also proxies `/ws/` (WebSocket) and `/health` to the server, so
+players only need the one port. To run the browser tests against a running stack:
+`E2E_BASE_URL=http://localhost:8080 npm run e2e`.
+
 ## Layout
 
 - `server/` rules, protocol, rooms, serialization, tests

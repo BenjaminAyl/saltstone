@@ -1,0 +1,19 @@
+.git
+.venv
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+client/dist
+client/test-results
+client/playwright-report
+# user-supplied / third-party material never goes into a build context
+/assets
+/data
+*.zip
+*.ogg
+*.png
+*.jpg
+*.ttf
+.env
