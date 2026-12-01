@@ -88,6 +88,20 @@ _RAMP_DRUID = [
     ("Ysera", 1),
 ]
 
+_SHOCKADIN = [
+    ("Argent Squire", 2), ("Abusive Sergeant", 2), ("Blessing of Might", 2), ("Equality", 2),
+    ("Argent Protector", 2), ("Knife Juggler", 2), ("Wild Pyromancer", 2), ("Aldor Peacekeeper", 2),
+    ("Scarlet Crusader", 2), ("Blood Knight", 2), ("Divine Favor", 2), ("Hammer of Wrath", 2),
+    ("Consecration", 2), ("Truesilver Champion", 2), ("Defender of Argus", 1), ("Leeroy Jenkins", 1),
+]
+# Aggro burn Rogue popularised by the player backspace: Leeroy + Shadowstep finishes.
+_BACKSPACE_ROGUE = [
+    ("Backstab", 2), ("Deadly Poison", 2), ("Cold Blood", 2), ("Shadowstep", 2),
+    ("Argent Squire", 2), ("Leper Gnome", 2), ("Southsea Deckhand", 2), ("Abusive Sergeant", 1),
+    ("Blade Flurry", 2), ("Eviscerate", 2), ("SI:7 Agent", 2), ("Arcane Golem", 2),
+    ("Defias Ringleader", 2), ("Wolfrider", 2), ("Dark Iron Dwarf", 2), ("Leeroy Jenkins", 1),
+]
+
 # key -> (display name, class, list). "druid" and "warrior" are the original two defaults.
 STARTERS = {
     "druid": ("Midrange Druid", CardClass.DRUID, _DRUID),
@@ -95,8 +109,10 @@ STARTERS = {
     "hunter": ("Buzzard Hunter", CardClass.HUNTER, _HUNTER),
     "freeze_mage": ("Freeze Mage", CardClass.MAGE, _FREEZE_MAGE),
     "paladin": ("Control Paladin", CardClass.PALADIN, _PALADIN),
+    "shockadin": ("Shockadin", CardClass.PALADIN, _SHOCKADIN),
     "priest": ("Control Priest", CardClass.PRIEST, _PRIEST),
     "miracle_rogue": ("Miracle Rogue", CardClass.ROGUE, _MIRACLE_ROGUE),
+    "backspace_rogue": ("Backspace Rogue", CardClass.ROGUE, _BACKSPACE_ROGUE),
     "shaman": ("Midrange Shaman", CardClass.SHAMAN, _SHAMAN),
     "zoo": ("Zoo Warlock", CardClass.WARLOCK, _ZOO_WARLOCK),
     "handlock": ("Handlock", CardClass.WARLOCK, _HANDLOCK),

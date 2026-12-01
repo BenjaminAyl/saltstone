@@ -17,8 +17,8 @@ cd saltstone
 
 That checks you have Python 3.11+ and Node 18+, installs everything (including the game engine
 and its card data), and starts the game at http://localhost:5173. It is safe to re-run.
-Open it in two tabs and join the same room. The lobby has 11 Classic-era decks to pick from
-(Zoo, Handlock, Miracle Rogue, Freeze Mage, Control Warrior and more, listed in
+Open it in two tabs and join the same room. The lobby has 13 Classic-era decks to pick from
+(Zoo, Handlock, Miracle Rogue, Backspace Rogue, Shockadin, Freeze Mage and more, listed in
 `server/starter_decks.py`), or paste any deck code. Options: `--lan` (let friends on your network
 join), `--pack` (also build the asset pack with art), `--no-run` (set up only). On Windows, run
 it inside WSL.

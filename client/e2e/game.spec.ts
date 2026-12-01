@@ -84,7 +84,7 @@ test("the lobby offers every Classic deck and two of them start a game", async (
   const b = await (await browser.newContext()).newPage();
   await openLobby(a);
   const options = a.getByTestId("starter-select").locator("option");
-  await expect(options).toHaveCount(12); // 11 decks + "Random deck"
+  await expect(options).toHaveCount(14); // 13 decks + "Random deck"
   await join(a, room, "zoo", "Alice");
   await join(b, room, "freeze_mage", "Bob");
   await expect(a.getByTestId("confirm-mulligan")).toBeVisible();
