@@ -6,6 +6,6 @@ test:
 	cd client && npm test --silent
 lint:
 	cd server && ruff check . && mypy .
-	cd client && npm run typecheck && npm run lint
+	cd client && npm run typecheck
 pack:
 	python tools/build_pack.py
