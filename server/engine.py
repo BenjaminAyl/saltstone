@@ -161,6 +161,8 @@ class GameEngine:
             if not isinstance(idx, int) or not 0 <= idx < len(options):
                 raise ActionError("CHOICE_REQUIRED", "Choose one of the card's options")
             choose = options[idx]
+            if not choose.is_playable():
+                raise ActionError("CHOICE_UNAVAILABLE", "That option can't be used right now")
         elif action.get("choice") is not None:
             raise ActionError("INVALID_ACTION", "This card has no choices")
 

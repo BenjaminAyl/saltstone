@@ -82,7 +82,8 @@ class EventRecorder(BaseObserver):
             card, target, index, _choose = args
             self._emit("CARD_PLAYED", entity_id=_eid(card), card_id=_cid(card),
                        source_id=_eid(player), target_id=_eid(target),
-                       position=index, owner_id=_eid(player))
+                       position=index, owner_id=_eid(player),
+                       hidden_card=True if getattr(card, "secret", False) else None)
             if card.type == CardType.MINION:
                 self._emit("MINION_SUMMONED", entity_id=_eid(card), card_id=_cid(card),
                            source_id=_eid(player),
