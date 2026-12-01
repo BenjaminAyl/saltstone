@@ -94,6 +94,9 @@ export class AssetManager {
   cardMeta(cardId: string): HsCard | undefined {
     return this.cardMap.get(cardId);
   }
+  allCards(): HsCard[] {
+    return [...this.cardMap.values()];
+  }
 
   // -- tier 2: object URLs -----------------------------------------
   private async blobUrl(key: string): Promise<string | null> {

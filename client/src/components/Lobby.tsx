@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+import type { SavedDeck } from "../assets/db";
+import { listDecks } from "../decks/deckStore";
 
 import type { JoinOptions, Status } from "../net/useGameSocket";
 import type { RoomInfo } from "../net/protocol";
@@ -19,13 +22,19 @@ interface Props {
   room: RoomInfo | null;
   error: { code: string; message: string; problems?: { message: string; cards?: string[] }[] } | null;
   onJoin: (o: JoinOptions) => void;
+  onOpenBuilder: () => void;
+  /** A deck code handed back from the builder. */
+  presetCode?: string;
 }
 
-export function Lobby({ status, room, error, onJoin }: Props) {
+export function Lobby({ status, room, error, onJoin, onOpenBuilder, presetCode }: Props) {
   const [roomId, setRoomId] = useState(() => new URLSearchParams(location.search).get("room") ?? `room-${rand()}`);
   const [name, setName] = useState(() => stored("saltstone.name", () => "Player"));
-  const [deckMode, setDeckMode] = useState<"druid" | "warrior" | "code">("druid");
-  const [code, setCode] = useState("");
+  const [deckMode, setDeckMode] = useState<"druid" | "warrior" | "code">(presetCode ? "code" : "druid");
+  const [code, setCode] = useState(presetCode ?? "");
+  const [saved, setSaved] = useState<SavedDeck[]>([]);
+  useEffect(() => { void listDecks().then(setSaved).catch(() => undefined); }, []);
+  useEffect(() => { if (presetCode) { setCode(presetCode); setDeckMode("code"); } }, [presetCode]);
   const playerId = stored("saltstone.playerId", () => `p-${rand()}`);
   const joined = status === "open" || status === "connecting";
 
@@ -48,6 +57,16 @@ export function Lobby({ status, room, error, onJoin }: Props) {
             {m === "druid" ? "Classic Midrange Druid" : m === "warrior" ? "Classic Control Warrior" : "Paste a deck code"}
           </label>
         ))}
+        {saved.length > 0 && (
+          <select data-testid="saved-select" value="" onChange={(e) => {
+            const d = saved.find((x) => String(x.id) === e.target.value);
+            if (d) { setCode(d.deckCode); setDeckMode("code"); }
+          }} className="w-full px-2 py-1 rounded bg-stone-800 border border-stone-600">
+            <option value="">Load a saved deck…</option>
+            {saved.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+        )}
+        <button type="button" onClick={onOpenBuilder} data-testid="open-builder" className="text-amber-300 underline text-sm">Open the deck builder</button>
         {deckMode === "code" && (
           <textarea value={code} onChange={(e) => setCode(e.target.value)} rows={3} data-testid="deck-code-input"
             className="w-full px-2 py-1 rounded bg-stone-800 border border-stone-600 text-xs font-mono" />

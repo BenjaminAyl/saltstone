@@ -52,7 +52,7 @@ players only need the one port. To run the browser tests against a running stack
 ## Layout
 
 - `server/` rules, protocol, rooms, serialization, tests
-- `client/` React + TypeScript UI (in progress)
+- `client/` React + TypeScript UI, including the deck builder (`src/decks/`)
 - `tools/` `setup_engine.py` (engine + card data) and `build_pack.py` (asset pack zip)
 
 ## Asset pack
