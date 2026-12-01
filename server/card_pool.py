@@ -1,7 +1,11 @@
-"""Classic/Basic card pool, built once from Fireplace's card database.
+"""The card pool: Basic + Classic cards as they were at release (March 2014).
 
-NOTE: in the `hearthstone` package, CardSet.CORE is the *modern* Core set.
-The original Basic set is CardSet.BASIC and Classic is CardSet.EXPERT1.
+Which cards exist and how they behave come from classic2014.py (release data plus script
+reverts). `OVERRIDES` below is a hook for your own tweaks, applied on top.
+
+NOTE: in the `hearthstone` package, CardSet.CORE is the *modern* Core set. The original
+Basic set is CardSet.BASIC and Classic is CardSet.EXPERT1; some release-era Classic
+cards now live in the Hall of Fame set, which is why the pool is a list of IDs.
 """
 from __future__ import annotations
 
@@ -10,11 +14,13 @@ from typing import Any
 
 from hearthstone.enums import CardClass, CardSet, Rarity
 
-POOL_SETS = (CardSet.BASIC, CardSet.EXPERT1)
+import classic2014
 
-# Rebalance hook: card_id -> {tag_name: value}. Intentionally empty in v1.
-# Values must be verified against a real patch history before being entered.
-OVERRIDES: dict[str, dict[str, Any]] = {}
+POOL_SETS = (CardSet.BASIC, CardSet.EXPERT1)  # historical; the pool itself is release_2014.json
+
+# Your own tweaks on top of the 2014 release data: card_id -> {GameTag name: value},
+# e.g. {"EX1_116": {"COST": 5}}. Empty by default.
+OVERRIDES: dict[str, dict[str, int]] = {}
 
 
 @dataclass(frozen=True)
@@ -47,28 +53,28 @@ class CardPool:
         return self.by_dbf.get(dbf_id)
 
 
-def apply_overrides(db: Any, overrides: dict[str, dict[str, Any]]) -> None:
-    """Apply stat overrides to Fireplace's card objects (no-op while empty)."""
-    for card_id, tags in overrides.items():
-        card = db[card_id]
-        for name, value in tags.items():
-            setattr(card, name, value)
+_ready = False
+
+
+def ensure_ready() -> None:
+    """Load Fireplace's card database and apply the 2014 release data (once)."""
+    global _ready
+    from fireplace import cards
+
+    if not cards.db.initialized:
+        cards.db.initialize()
+    if not _ready:
+        classic2014.apply(cards.db, OVERRIDES)
+        _ready = True
 
 
 def build_pool() -> CardPool:
     from fireplace import cards
 
-    if not cards.db.initialized:
-        cards.db.initialize()
-    apply_overrides(cards.db, OVERRIDES)
-
+    ensure_ready()
     pool = CardPool()
-    for card_id, c in cards.db.items():
-        if not c.collectible or c.card_set not in POOL_SETS:
-            continue
-        # Hero cards and hero powers are not deck cards.
-        if c.type.name in ("HERO", "HERO_POWER"):
-            continue
+    for card_id in classic2014.release_pool_ids():
+        c = cards.db[card_id]
         pc = PoolCard(
             card_id=card_id,
             dbf_id=c.dbf_id,

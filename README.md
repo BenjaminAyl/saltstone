@@ -22,6 +22,29 @@ More soak games: `SOAK_GAMES=300 python -m pytest tests/test_soak.py`.
 Join a room by sending `{"type": "join", "deck_code": "<deck code>"}`
 or `{"type": "join", "starter": "druid" | "warrior"}`.
 
+## 2014 rules
+
+The server plays Basic and Classic as the game shipped (patch 1.0.0.4944, 2014-03-11):
+`server/release_2014.json` holds the release card pool (378 cards, including release-era
+Classic cards that are Hall of Fame today) and the release cost/stat/keyword of every card
+that has changed since. `server/classic2014.py` applies it and reverts the behaviour changes
+(Charge, Blade Flurry, Warsong Commander, Ancient of Lore, the Murloc auras, Preparation,
+Innervate, Force of Nature, Master of Disguise, Eaglehorn Bow). Each revert has a test.
+Your own tweaks go in `OVERRIDES` in `server/card_pool.py`.
+
+To regenerate the data from the game's own release-day card definitions:
+
+```bash
+git clone --filter=blob:none --no-checkout https://github.com/HearthSim/hsdata
+git -C hsdata show f6a0f10:CardDefs.xml > release.xml
+python tools/diff_release.py --release-xml release.xml
+```
+
+Not restored: secrets that trigger "when" instead of "after" the minion is played (Snipe,
+Mirror Entity, Repentance), Holy Wrath and Shield Slam ignoring spell damage, the wider
+targeting of Bestial Wrath and Misdirection, and Adrenaline Rush, which the engine's card
+data no longer contains.
+
 ## Client
 
 ```bash

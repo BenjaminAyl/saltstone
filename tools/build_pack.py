@@ -5,7 +5,8 @@ Everything this produces is copyrighted third-party material. It is written only
 into the gitignored data/ folder and is never committed or served by the game server.
 
 Stages (each can be re-run; downloads are cached under data/cache):
-  meta    cards.json from HearthstoneJSON, filtered to the server's card pool
+  meta    cards.json from HearthstoneJSON, filtered to the server's card pool (the 2014
+          release pool; dbfIds are filled in from the server, so old builds work too)
   art     card art for those cards from HearthSim's art host (optional)
   frames  Sunwell's frame textures (copied from node_modules) + fonts you supply (optional)
   audio   voice lines you already extracted yourself (optional; there is no open source)
@@ -14,6 +15,10 @@ Stages (each can be re-run; downloads are cached under data/cache):
 Examples:
   python tools/build_pack.py --stages meta,zip
   python tools/build_pack.py --build 36393 --fonts ~/fonts --audio-dir ~/vo
+
+Card text and art come from the build you choose; stats shown in play always come from
+the server (the 2014 release rules). A release-era build (e.g. --build 4944) would show
+matching card text if HearthstoneJSON still serves it.
 """
 from __future__ import annotations
 
@@ -79,14 +84,18 @@ class Fetcher:
         raise RuntimeError(f"giving up on {url}")
 
 
-def stage_meta(fetcher: Fetcher, api: str, build: str, pool_dbf_ids: set[int], out: Path, rep: Report) -> list[dict]:
+def stage_meta(fetcher: Fetcher, api: str, build: str, pool: dict[str, int], out: Path, rep: Report) -> list[dict]:
+    """`pool` maps card id -> dbfId. Cards are matched by id; dbfId always comes from the server."""
     raw = fetcher.get(f"{api}/v1/{build}/enUS/cards.json")
     if raw is None:
         raise SystemExit(f"cards.json not found for build {build!r}")
-    cards = [c for c in json.loads(raw) if c.get("dbfId") in pool_dbf_ids]
-    missing = pool_dbf_ids - {c["dbfId"] for c in cards}
+    cards = []
+    for c in json.loads(raw):
+        if c.get("id") in pool:
+            cards.append({**c, "dbfId": pool[c["id"]]})
+    missing = sorted(set(pool) - {c["id"] for c in cards})
     if missing:
-        rep.notes.append(f"{len(missing)} pool cards are missing from build {build} (dbfIds {sorted(missing)[:8]}...)")
+        rep.notes.append(f"{len(missing)} pool cards are missing from build {build}: {missing[:8]}")
     out.mkdir(parents=True, exist_ok=True)
     (out / "cards.json").write_text(json.dumps(cards, separators=(",", ":")))
     rep.counts["cards"] = len(cards)
@@ -146,7 +155,7 @@ def stage_zip(out: Path, zip_path: Path, build: str, rep: Report) -> None:
                 z.write(f, f.relative_to(out).as_posix())
 
 
-def build(args: argparse.Namespace, pool_dbf_ids: set[int]) -> Report:
+def build(args: argparse.Namespace, pool: dict[str, int]) -> Report:
     rep = Report()
     data = Path(args.data_dir)
     stage_dir = data / "pack"
@@ -156,7 +165,7 @@ def build(args: argparse.Namespace, pool_dbf_ids: set[int]) -> Report:
     cards: list[dict] = []
     cards_path = stage_dir / "cards.json"
     if "meta" in stages:
-        cards = stage_meta(fetcher, args.api, args.build, pool_dbf_ids, stage_dir, rep)
+        cards = stage_meta(fetcher, args.api, args.build, pool, stage_dir, rep)
     elif cards_path.exists():
         cards = json.loads(cards_path.read_text())
         rep.counts["cards"] = len(cards)
@@ -193,7 +202,7 @@ def main(argv: list[str] | None = None) -> None:
     from card_pool import build_pool  # needs the engine: python tools/setup_engine.py
 
     pool = build_pool()
-    rep = build(args, {c.dbf_id for c in pool.by_id.values()})
+    rep = build(args, {c.card_id: c.dbf_id for c in pool.by_id.values()})
     print(f"pack: {rep.counts}")
     if rep.missing_art:
         print(f"  {len(rep.missing_art)} cards had no art (text fallback will be used)")

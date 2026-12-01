@@ -11,6 +11,12 @@ async function join(page: Page, room: string, deck: "druid" | "warrior", name: s
 
 const banner = (p: Page) => p.getByTestId("turn-banner");
 
+/** A Choose One card opens an overlay; pick its first option so play can continue. */
+async function pickFirstOptionIfAsked(p: Page) {
+  const option = p.getByRole("button", { name: /Option 1/ });
+  if (await option.count()) await option.click();
+}
+
 test("two players mulligan, play cards and trade turns with text cards", async ({ browser }) => {
   test.setTimeout(180_000);
   const room = `e2e-${Date.now()}`;
@@ -38,6 +44,7 @@ test("two players mulligan, play cards and trade turns with text cards", async (
       const playable = active.locator('[data-testid="hand"] .ring-emerald-400').first();
       if (!(await playable.count())) break;
       await playable.click();
+      await pickFirstOptionIfAsked(active);
       await active.waitForTimeout(250);
       const target = active.locator(".ring-red-500").first();
       if (await target.count()) await target.click(); // targeted card: pick the first target
@@ -128,6 +135,7 @@ test("drag a card from hand to the board, then attack with the targeting arrow",
       const again = active.locator('[data-testid="hand"] .ring-emerald-400');
       if (!(await again.count())) break;
       await again.first().click();
+      await pickFirstOptionIfAsked(active);
       const red = active.locator(".ring-red-500").first();
       await active.waitForTimeout(250);
       if (await red.count()) await red.click();

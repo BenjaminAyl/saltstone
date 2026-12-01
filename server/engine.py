@@ -38,9 +38,8 @@ class GameEngine:
 
     # -- setup ---------------------------------------------------------
     def __post_init__(self) -> None:
-        from fireplace import cards
-        if not cards.db.initialized:
-            cards.db.initialize()
+        from card_pool import ensure_ready
+        ensure_ready()  # card database + 2014 release data
         p1 = Player(self.names[0], list(self.deck1), self.hero1)
         p2 = Player(self.names[1], list(self.deck2), self.hero2)
         self.game = Game(players=(p1, p2), seed=self.seed)

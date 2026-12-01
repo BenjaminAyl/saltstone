@@ -176,7 +176,7 @@ export function GameView({ state, legal, busy, send, error, clearError }: Props)
     <div className="max-w-6xl mx-auto p-4 flex flex-col gap-3" data-testid="game" data-busy={busy}>
       <div className="flex justify-between text-sm text-stone-400">
         <span data-testid="turn-banner">Turn {state.turn} · {turnText}</span>
-        {pending && <span className="text-amber-300">Choose a target (Esc to cancel)</span>}
+        {pending && pending.kind !== "choose" && <span className="text-amber-300">Choose a target (Esc to cancel)</span>}
         {busy && <span className="text-stone-500">Space to skip animations</span>}
       </div>
 

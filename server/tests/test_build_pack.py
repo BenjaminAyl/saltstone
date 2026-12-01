@@ -61,7 +61,7 @@ def run(tmp_path, host, extra=()):
         "--api", host, "--art-base", host, "--rate", "0", "--sunwell-assets", str(sunwell),
         "--audio-dir", str(audio), *extra,
     ])
-    return build_pack.build(args, {315, 559})
+    return build_pack.build(args, {"CS2_029": 315, "EX1_116": 559})
 
 
 def test_builds_a_pack_with_the_documented_layout(tmp_path, host):
@@ -75,6 +75,7 @@ def test_builds_a_pack_with_the_documented_layout(tmp_path, host):
         assert "audio/VO_OTHER_Play_01.ogg" not in names  # not a pool card
         cards = json.loads(z.read("cards.json"))
         assert {c["id"] for c in cards} == {"CS2_029", "EX1_116"}  # filtered to the pool
+        assert {c["id"]: c["dbfId"] for c in cards} == {"CS2_029": 315, "EX1_116": 559}
         manifest = json.loads(z.read("manifest.json"))
         assert manifest["build"] == "777" and manifest["counts"]["cards"] == 2
 
