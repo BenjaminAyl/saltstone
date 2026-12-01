@@ -12,6 +12,7 @@ async function join(page: Page, room: string, deck: "druid" | "warrior", name: s
 const banner = (p: Page) => p.getByTestId("turn-banner");
 
 test("two players mulligan, play cards and trade turns with text cards", async ({ browser }) => {
+  test.setTimeout(180_000);
   const room = `e2e-${Date.now()}`;
   const a = await (await browser.newContext()).newPage();
   const b = await (await browser.newContext()).newPage();

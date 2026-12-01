@@ -82,6 +82,9 @@ export class SunwellRenderer {
       }
       await this.loadFonts();
       this.patchImage();
+      // sunwell's dependencies expect Node's Buffer to exist in the browser
+      const { Buffer } = await import("buffer");
+      (globalThis as { Buffer?: unknown }).Buffer ??= Buffer;
       const mod: Record<string, unknown> = await import("sunwell/dist/sunwell.web.js" as string);
       const Ctor = (mod.default ?? mod.Sunwell ?? mod) as SunwellCtor;
       this.sunwell = new Ctor({
@@ -163,7 +166,7 @@ export class SunwellRenderer {
             texture: artUrl ?? undefined,
             healthStyle: face.damaged ? "-1" : "0",
           },
-          256,
+          320,
           false,
           canvas,
           () => {
