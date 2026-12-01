@@ -41,4 +41,15 @@ a targeted card draws the targeting arrow.
 
 - `server/` rules, protocol, rooms, serialization, tests
 - `client/` React + TypeScript UI (in progress)
-- `tools/` setup and (planned) asset-pack builder
+- `tools/` `setup_engine.py` (engine + card data) and `build_pack.py` (asset pack zip)
+
+## Asset pack
+
+```bash
+python tools/build_pack.py --stages meta,art,frames,zip   # writes data/pack.zip
+python tools/build_pack.py --fonts ~/fonts --audio-dir ~/vo   # optional fonts and voice lines
+```
+
+Then drop `data/pack.zip` into the import window in the client. Voice lines have no
+open source: extract them yourself and point `--audio-dir` at them. Sunwell's frame
+textures come from the local `client/node_modules/sunwell` install.
