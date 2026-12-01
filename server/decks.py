@@ -44,14 +44,14 @@ class ParsedDeck:
     card_ids: list[str]  # 30 entries, duplicates repeated
 
 
-def _hero_dbf(card_class: CardClass) -> int:
+def hero_dbf(card_class: CardClass) -> int:
     from fireplace import cards
     return cards.db[card_class.default_hero].dbf_id
 
 
 def encode_deck(pool: CardPool, card_class: CardClass, card_ids: list[str]) -> str:
     deck = Deck()
-    deck.heroes = [_hero_dbf(card_class)]
+    deck.heroes = [hero_dbf(card_class)]
     deck.format = FormatType.FT_WILD
     deck.cards = [(pool.by_id[cid].dbf_id, n) for cid, n in Counter(card_ids).items()]
     return deck.as_deckstring
@@ -89,9 +89,8 @@ def decode_deck(pool: CardPool, code: str) -> ParsedDeck:
             name = cards.db[cards.db.dbf[dbf]].name if dbf in cards.db.dbf else f"dbfId {dbf}"
             unknown.append(name)
             continue
-        limit = 1 if pc.legendary else 2
-        if count > limit:
-            too_many.append(f"{pc.name} (x{count}, max {limit})")
+        if count > pc.max_copies:
+            too_many.append(f"{pc.name} (x{count}, max {pc.max_copies})")
         if card_class is not None and pc.card_class not in (CardClass.NEUTRAL, card_class):
             wrong_class.append(pc.name)
         ids.extend([pc.card_id] * count)

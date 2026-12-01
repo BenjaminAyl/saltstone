@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 
-import { Card, tagsOf } from "./Card";
+import { Card, RING, minionView } from "./Card";
 import type { MinionState, PlayerState } from "../net/protocol";
 import type { Ghost } from "../playback/fx";
 
@@ -23,9 +23,7 @@ function HeroPanel({ p, highlight, onClick, onPress, label }: {
   onPress: (e: React.PointerEvent<HTMLElement>) => void; label: string;
 }) {
   const h = p.hero;
-  const ring = highlight === "target" ? "ring-4 ring-red-500 cursor-crosshair"
-    : highlight === "attacker" ? "ring-4 ring-emerald-400 cursor-pointer"
-    : highlight === "selected" ? "ring-4 ring-amber-300" : "";
+  const ring = highlight ? RING[highlight] : "";
   return (
     <div className="flex items-center gap-4" data-testid={`hero-${label}`}>
       <div onClick={onClick} onPointerDown={onPress} data-entity={h.entity_id}
@@ -54,8 +52,7 @@ function Row({ minions, ghosts, summoned, dying, props, id }: {
 }) {
   const view = (m: MinionState, ghost: boolean) => (
     <Card size="board"
-      card={{ entityId: m.entity_id, cardId: m.card_id, cost: m.cost, atk: m.atk, health: m.health,
-              maxHealth: m.max_health, damaged: m.damaged, silenced: m.silenced, tags: tagsOf(m), type: "MINION" }}
+      card={minionView(m)}
       exhausted={!ghost && !m.can_attack && props.highlightOf(m.entity_id) === null}
       highlight={ghost ? null : props.highlightOf(m.entity_id)}
       onClick={ghost ? undefined : () => props.onEntityClick(m.entity_id)}

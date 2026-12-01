@@ -3,10 +3,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from engine import ActionError, GameEngine
+from engine import GameEngine
+from protocol import PROTOCOL_VERSION
 from serializer import legal_actions, redact_events, serialize_state
-
-PROTOCOL_VERSION = 1
 
 
 class GameSession:
@@ -14,10 +13,10 @@ class GameSession:
                  names: tuple[str, str] = ("Player 1", "Player 2"),
                  seed: int | None = None) -> None:
         self.engine = GameEngine(deck1, hero1, deck2, hero2, seed=seed, names=names)
-        self.seed = seed
         self.seq = 0
-        self._seen: dict[tuple[int, str], dict[str, Any]] = {}
-        self._start_events = self.engine.start()
+        # last reply per seat, for resent requests (a client only ever retries its latest one)
+        self._last_reply: dict[int, tuple[str, dict[str, Any]]] = {}
+        self.engine.start()
 
     # -- messages ------------------------------------------------------
     def snapshot(self, seat: int) -> dict[str, Any]:
@@ -41,21 +40,17 @@ class GameSession:
     def apply(self, seat: int, action: dict[str, Any]) -> dict[int, dict[str, Any]]:
         """Run one action. Returns {seat: update message} for both seats.
 
-        A repeated request_id from the same seat is not re-run: the original
+        Resending the seat's latest request_id does not run it again: the original
         reply is returned to that seat only.
         """
         request_id = action.get("request_id")
-        if request_id is not None:
-            cached = self._seen.get((seat, request_id))
-            if cached is not None:
-                return {seat: cached}
+        last = self._last_reply.get(seat)
+        if request_id is not None and last is not None and last[0] == request_id:
+            return {seat: last[1]}
         events = self.engine.execute(seat, action)  # raises ActionError, no state change
         self.seq += 1
         updates = {s: self._update(s, events, request_id if s == seat else None)
                    for s in (0, 1)}
         if request_id is not None:
-            self._seen[(seat, request_id)] = updates[seat]
+            self._last_reply[seat] = (request_id, updates[seat])
         return updates
-
-
-__all__ = ["GameSession", "ActionError", "PROTOCOL_VERSION"]

@@ -6,7 +6,8 @@ into the gitignored data/ folder and is never committed or served by the game se
 
 Stages (each can be re-run; downloads are cached under data/cache):
   meta    cards.json from HearthstoneJSON, filtered to the server's card pool (the 2014
-          release pool; dbfIds are filled in from the server, so old builds work too)
+          release pool). dbfId, cost and stats come from the server, so the deck builder
+          shows release values and old builds work too; text and art come from the build.
   art     card art for those cards from HearthSim's art host (optional)
   frames  Sunwell's frame textures (copied from node_modules) + fonts you supply (optional)
   audio   voice lines you already extracted yourself (optional; there is no open source)
@@ -40,6 +41,7 @@ USER_AGENT = "saltstone-pack-builder/0.1"
 DEFAULT_API = "https://api.hearthstonejson.com"
 DEFAULT_ART = "https://art.hearthstonejson.com"
 ALL_STAGES = ["meta", "art", "frames", "audio", "zip"]
+STORED = {".jpg", ".jpeg", ".png", ".ogg"}
 AUDIO_RE = re.compile(r"^VO_([A-Za-z0-9_]+?)_(Play|Attack|Death)_\d+\.ogg$", re.I)
 
 
@@ -84,15 +86,15 @@ class Fetcher:
         raise RuntimeError(f"giving up on {url}")
 
 
-def stage_meta(fetcher: Fetcher, api: str, build: str, pool: dict[str, int], out: Path, rep: Report) -> list[dict]:
-    """`pool` maps card id -> dbfId. Cards are matched by id; dbfId always comes from the server."""
+def stage_meta(fetcher: Fetcher, api: str, build: str, pool: dict[str, dict], out: Path, rep: Report) -> list[dict]:
+    """`pool` maps card id -> fields the server owns (dbfId, cost, stats); they win over the build's."""
     raw = fetcher.get(f"{api}/v1/{build}/enUS/cards.json")
     if raw is None:
         raise SystemExit(f"cards.json not found for build {build!r}")
     cards = []
     for c in json.loads(raw):
         if c.get("id") in pool:
-            cards.append({**c, "dbfId": pool[c["id"]]})
+            cards.append({**c, **pool[c["id"]]})
     missing = sorted(set(pool) - {c["id"] for c in cards})
     if missing:
         rep.notes.append(f"{len(missing)} pool cards are missing from build {build}: {missing[:8]}")
@@ -152,10 +154,12 @@ def stage_zip(out: Path, zip_path: Path, build: str, rep: Report) -> None:
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(out.rglob("*")):
             if f.is_file():
-                z.write(f, f.relative_to(out).as_posix())
+                # jpg/png/ogg are already compressed: store them instead of deflating again
+                kind = zipfile.ZIP_STORED if f.suffix.lower() in STORED else zipfile.ZIP_DEFLATED
+                z.write(f, f.relative_to(out).as_posix(), compress_type=kind)
 
 
-def build(args: argparse.Namespace, pool: dict[str, int]) -> Report:
+def build(args: argparse.Namespace, pool: dict[str, dict]) -> Report:
     rep = Report()
     data = Path(args.data_dir)
     stage_dir = data / "pack"
@@ -201,8 +205,19 @@ def main(argv: list[str] | None = None) -> None:
     sys.path.insert(0, str(ROOT / "server"))
     from card_pool import build_pool  # needs the engine: python tools/setup_engine.py
 
-    pool = build_pool()
-    rep = build(args, {c.card_id: c.dbf_id for c in pool.by_id.values()})
+    from fireplace import cards
+
+    pool = build_pool()  # also applies the 2014 release data
+    server_fields: dict[str, dict] = {}
+    for c in pool.by_id.values():
+        data = cards.db[c.card_id]
+        fields = {"dbfId": c.dbf_id, "cost": c.cost}
+        if data.type.name == "MINION":
+            fields.update(attack=data.atk, health=data.health)
+        elif data.type.name == "WEAPON":
+            fields.update(attack=data.atk, durability=data.durability)
+        server_fields[c.card_id] = fields
+    rep = build(args, server_fields)
     print(f"pack: {rep.counts}")
     if rep.missing_art:
         print(f"  {len(rep.missing_art)} cards had no art (text fallback will be used)")

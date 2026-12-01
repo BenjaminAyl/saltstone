@@ -25,8 +25,6 @@ export interface SocketHandlers {
 export function useGameSocket(handlers: SocketHandlers = {}) {
   const [status, setStatus] = useState<Status>("idle");
   const [room, setRoom] = useState<RoomInfo | null>(null);
-  const [serverState, setServerState] = useState<GameState | null>(null);
-  const [legal, setLegal] = useState<Legal | null>(null);
   const [error, setError] = useState<ErrorMsg | null>(null);
 
   const ws = useRef<WebSocket | null>(null);
@@ -51,8 +49,6 @@ export function useGameSocket(handlers: SocketHandlers = {}) {
         break;
       case "snapshot":
         seq.current = msg.seq;
-        setServerState(msg.state);
-        setLegal(msg.legal);
         handlerRef.current.onSnapshot?.(msg.state, msg.legal);
         break;
       case "update":
@@ -61,8 +57,6 @@ export function useGameSocket(handlers: SocketHandlers = {}) {
           return;
         }
         seq.current = msg.seq;
-        setServerState(msg.state);
-        setLegal(msg.legal);
         handlerRef.current.onUpdate?.(msg);
         break;
       case "error":
@@ -118,8 +112,6 @@ export function useGameSocket(handlers: SocketHandlers = {}) {
     ws.current?.close();
     ws.current = null;
     setStatus("closed");
-    setServerState(null);
-    setLegal(null);
     setRoom(null);
   }, []);
 
@@ -134,6 +126,7 @@ export function useGameSocket(handlers: SocketHandlers = {}) {
     raw({ ...action, request_id: crypto.randomUUID() });
   }, [raw]);
 
-  return { status, room, serverState, legal, error, clearError: () => setError(null),
+  // Game state is not kept here: it flows to the handlers (see playback/useGameFlow).
+  return { status, room, error, clearError: () => setError(null),
            connect, disconnect, send };
 }

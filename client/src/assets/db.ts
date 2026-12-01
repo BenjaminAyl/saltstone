@@ -24,11 +24,13 @@ export class SaltDB extends Dexie {
   }
 }
 
+export const FRAME_PREFIX = "frame:";
+
 export const keys = {
   cards: "meta:cards",
   manifest: "pack:manifest",
   art: (id: string) => `art:${id}`,
-  frame: (file: string) => `frame:${file}`,
+  frame: (file: string) => `${FRAME_PREFIX}${file}`,
   audio: (id: string, type: AudioType) => `audio:${id}:${type}`,
 };
 

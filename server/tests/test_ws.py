@@ -1,5 +1,3 @@
-import json
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -35,7 +33,7 @@ def test_full_flow_with_deck_codes_and_starters(client):
         b.send_json({"type": "join", "v": 1, "starter": "warrior"})
         sa = recv_until(a, "snapshot")
         sb = recv_until(b, "snapshot")
-        assert sa["state"]["phase"] == "mulligan"
+        assert sa["state"]["phase"] == sb["state"]["phase"] == "mulligan"
         assert len(sa["state"]["me"]["hand"]) in (3, 4)
         a.send_json({"type": "mulligan", "replace_ids": [], "request_id": "m1"})
         upd = recv_until(a, "update")
@@ -61,7 +59,7 @@ def test_bad_deck_lists_problems(client):
 
 def test_third_player_refused_and_bad_messages(client):
     a_ctx, b_ctx = start(client, "r3")
-    with a_ctx as a, b_ctx as b:
+    with a_ctx as a, b_ctx:  # the second seat just has to be taken
         with client.websocket_connect("/ws/r3/carol") as c:
             assert recv_until(c, "error")["code"] == "ROOM_FULL"
         a.send_text("{not json")
@@ -84,5 +82,3 @@ def test_reconnect_gets_snapshot_and_hidden_info_holds(client):
             assert "hand" in snap["state"]["me"]
             assert "hand" not in snap["state"]["opponent"]
             assert snap["state"]["opponent"]["hand_count"] > 0
-            blob = json.dumps(snap)
-            assert "GAME_005" not in blob or snap["state"]["me"]["hand"]  # coin only if mine

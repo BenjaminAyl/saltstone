@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from fireplace.actions import MulliganChoice
 from fireplace.exceptions import GameOver, InvalidAction
 from fireplace.game import Game
 from fireplace.player import Player
@@ -34,7 +35,8 @@ class GameEngine:
     names: tuple[str, str] = ("Player 1", "Player 2")
     game: Game = field(init=False)
     recorder: EventRecorder = field(init=False)
-    action_log: list[tuple[int, dict[str, Any]]] = field(default_factory=list)
+    action_log: list[tuple[int, dict[str, Any]]] = field(default_factory=list)  # seed + log = replayable game
+    _index: dict[int, Any] | None = field(default=None, init=False, repr=False)
 
     # -- setup ---------------------------------------------------------
     def __post_init__(self) -> None:
@@ -64,7 +66,7 @@ class GameEngine:
     def phase(self) -> str:
         if self.finished:
             return "finished"
-        if any(self._mulligan_pending(p) for p in self.players):
+        if any(self.mulligan_pending(p) for p in self.players):
             return "mulligan"
         return "playing"
 
@@ -75,16 +77,18 @@ class GameEngine:
         return None
 
     @staticmethod
-    def _mulligan_pending(player: Player) -> bool:
-        return player.choice is not None and type(player.choice).__name__ == "MulliganChoice"
+    def mulligan_pending(player: Player) -> bool:
+        return isinstance(player.choice, MulliganChoice)
 
     def entity(self, entity_id: Any) -> Any:
         if not isinstance(entity_id, int):
             raise ActionError("BAD_MESSAGE", "entity ids must be integers")
-        for e in self.game:
-            if getattr(e, "entity_id", None) == entity_id:
-                return e
-        raise ActionError("UNKNOWN_ENTITY", f"No such entity: {entity_id}")
+        if self._index is None:  # built once per action; lookups happen before the action mutates anything
+            self._index = {e.entity_id: e for e in self.game if hasattr(e, "entity_id")}
+        try:
+            return self._index[entity_id]
+        except KeyError:
+            raise ActionError("UNKNOWN_ENTITY", f"No such entity: {entity_id}") from None
 
     # -- execution -----------------------------------------------------
     def execute(self, seat: int, action: dict[str, Any]) -> list[dict[str, Any]]:
@@ -98,6 +102,7 @@ class GameEngine:
         if self.finished:
             raise ActionError("GAME_FINISHED", "The game is over")
 
+        self._index = None
         self.recorder.begin()
         try:
             try:
@@ -109,6 +114,8 @@ class GameEngine:
         except BaseException:
             self.recorder.end()
             raise
+        finally:
+            self._index = None
         self.action_log.append((seat, dict(action)))
         events = self.recorder.end()
         if self.finished:
@@ -134,7 +141,7 @@ class GameEngine:
 
     # -- actions -------------------------------------------------------
     def _do_mulligan(self, player: Player, action: dict[str, Any]) -> None:
-        if not self._mulligan_pending(player):
+        if not self.mulligan_pending(player):
             raise ActionError("WRONG_PHASE", "You are not in the mulligan")
         choice = player.choice
         ids = action.get("replace_ids") or []
@@ -235,7 +242,7 @@ class GameEngine:
         power.use(target=target)
 
     def _do_choose_option(self, player: Player, action: dict[str, Any]) -> None:
-        if self.phase == "mulligan" and self._mulligan_pending(player):
+        if self.phase == "mulligan" and self.mulligan_pending(player):
             raise ActionError("WRONG_PHASE", "Use mulligan to resolve the mulligan")
         if self.game.current_player is not player and player.choice is None:
             raise ActionError("NOT_YOUR_TURN", "It is not your turn")

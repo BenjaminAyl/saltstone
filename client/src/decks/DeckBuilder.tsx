@@ -6,7 +6,7 @@ import type { HsCard } from "../assets/sunwellRenderer";
 import { useAssetState } from "../assets/useAssets";
 import { Card } from "../components/Card";
 import {
-  CLASSES, type ClassName, DECK_SIZE, DeckCodeError, addCard, canAdd, classAllowed, curve, emptyDeck,
+  CLASSES, type ClassName, byCostThenName, DECK_SIZE, DeckCodeError, addCard, canAdd, classAllowed, curve, emptyDeck,
   fromDeckCode, removeCard, splitKnown, toDeckCode, total, validate, type Deck,
 } from "./deckLogic";
 import { deleteDeck, listDecks, saveDeck } from "./deckStore";
@@ -46,12 +46,12 @@ export function DeckBuilder({ onClose, onUse }: Props) {
       .filter((c) => classAllowed(c, deck.cls))
       .filter((c) => cost === null || (cost === 7 ? (c.cost ?? 0) >= 7 : c.cost === cost))
       .filter((c) => !q || (c.name ?? "").toLowerCase().includes(q))
-      .sort((a, b) => (a.cost ?? 0) - (b.cost ?? 0) || (a.name ?? "").localeCompare(b.name ?? ""));
+      .sort(byCostThenName);
   }, [cards, deck.cls, search, cost]);
 
   const rows = [...deck.counts]
     .map(([dbf, n]) => ({ c: byDbf.get(dbf), dbf, n }))
-    .sort((a, b) => (a.c?.cost ?? 99) - (b.c?.cost ?? 99) || (a.c?.name ?? "").localeCompare(b.c?.name ?? ""));
+    .sort((a, b) => byCostThenName(a.c, b.c));
   const problems = validate(deck, byDbf);
   const bars = curve(deck, byDbf);
   const tallest = Math.max(1, ...bars);

@@ -22,19 +22,27 @@ import json
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from hearthstone.enums import CardSet, CardType, GameTag
+
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = "HearthSim/hsdata f6a0f10 (patch 1.0.0.4944, 2014-03-11)"
 
-# enumID -> GameTag name, for tags that change how a card plays
-GAMEPLAY = {
-    48: "COST", 47: "ATK", 45: "HEALTH", 187: "DURABILITY",
-    197: "CHARGE", 190: "TAUNT", 189: "WINDFURY", 194: "DIVINE_SHIELD",
-    191: "STEALTH", 363: "POISONOUS",
-}
-COLLECTIBLE, CARD_SET, CARD_TYPE = 321, 183, 202
-BASIC, CLASSIC = 2, 3
-PLAYABLE_TYPES = {4, 5, 7}  # minion, spell, weapon
-TOKEN_TYPES = {4, 6, 7}     # minion, enchantment, weapon: UI-only choice cards are skipped
+# GameTag enum value -> name, for tags that change how a card plays
+GAMEPLAY = {GameTag[n].value: n for n in (
+    "COST", "ATK", "HEALTH", "DURABILITY",
+    "CHARGE", "TAUNT", "WINDFURY", "DIVINE_SHIELD", "STEALTH", "POISONOUS",
+)}
+COLLECTIBLE, CARD_SET, CARD_TYPE = GameTag.COLLECTIBLE.value, GameTag.CARD_SET.value, GameTag.CARDTYPE.value
+RELEASE_SETS = {CardSet.BASIC.value, CardSet.EXPERT1.value}
+PLAYABLE_TYPES = {CardType.MINION.value, CardType.SPELL.value, CardType.WEAPON.value}
+# tokens that matter in play; UI-only choice cards (spells) are skipped
+TOKEN_TYPES = {CardType.MINION.value, CardType.ENCHANTMENT.value, CardType.WEAPON.value}
+
+
+def is_release_card(tags: dict[int, int]) -> bool:
+    """A collectible Basic/Classic minion, spell or weapon."""
+    return (tags.get(COLLECTIBLE) == 1 and tags.get(CARD_SET) in RELEASE_SETS
+            and tags.get(CARD_TYPE) in PLAYABLE_TYPES)
 
 
 def load(path: Path) -> dict[str, dict[int, int]]:
@@ -55,20 +63,13 @@ def load(path: Path) -> dict[str, dict[int, int]]:
 
 
 def build(release: dict, current: dict) -> dict:
-    pool = sorted(
-        cid for cid, t in release.items()
-        if t.get(COLLECTIBLE) == 1 and t.get(CARD_SET) in (BASIC, CLASSIC)
-        and t.get(CARD_TYPE) in PLAYABLE_TYPES and cid in current
-    )
-    missing = sorted(
-        cid for cid, t in release.items()
-        if t.get(COLLECTIBLE) == 1 and t.get(CARD_SET) in (BASIC, CLASSIC)
-        and t.get(CARD_TYPE) in PLAYABLE_TYPES and cid not in current
-    )
+    released = [cid for cid, t in release.items() if is_release_card(t)]
+    pool = sorted(cid for cid in released if cid in current)
+    missing = sorted(cid for cid in released if cid not in current)
     in_pool = set(pool)
     changes: dict[str, dict[str, int]] = {}
     for cid, r in release.items():
-        if cid not in current or r.get(CARD_SET) not in (BASIC, CLASSIC):
+        if cid not in current or r.get(CARD_SET) not in RELEASE_SETS:
             continue
         if cid not in in_pool and r.get(CARD_TYPE) not in TOKEN_TYPES:
             continue

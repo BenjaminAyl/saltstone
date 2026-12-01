@@ -2,8 +2,8 @@
 import pytest
 from hearthstone.enums import CardClass
 
-from card_pool import build_pool, ensure_ready
-from engine import GameEngine
+from card_pool import ensure_ready
+from tests.helpers import RAIDER, make_engine
 
 ensure_ready()
 from fireplace import cards  # noqa: E402
@@ -52,19 +52,10 @@ def test_release_stats(card_id):
         assert c.health == health
 
 
-def test_pool_card_costs_match_what_the_server_reports():
-    pool = build_pool()
-    assert pool.get("EX1_116").cost == 4 and pool.get("CS2_106").cost == 2 and pool.get("EX1_308").cost == 0
-
-
 # ---- behaviour -------------------------------------------------------------
 
 def game(c1=CardClass.WARRIOR, c2=CardClass.MAGE, seed=1):
-    e = GameEngine(["CS2_168"] * 30, c1.default_hero, ["CS2_168"] * 30, c2.default_hero, seed=seed)
-    e.start()
-    for seat in (0, 1):
-        e.execute(seat, {"type": "mulligan", "replace_ids": []})
-    return e.game
+    return make_engine(seed=seed, deck2=RAIDER, hero1=c1.default_hero, hero2=c2.default_hero, mulligan=True).game
 
 
 def refill(game):

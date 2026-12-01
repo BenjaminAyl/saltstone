@@ -1,4 +1,4 @@
-import { AUDIO_TYPES, type AudioType, SaltDB, keys } from "./db";
+import { AUDIO_TYPES, type AudioType, FRAME_PREFIX, SaltDB, keys } from "./db";
 import { type ImportReport, type PackManifest, importPack } from "./packImport";
 import { type CardFace, type HsCard, SunwellRenderer, faceSignature } from "./sunwellRenderer";
 
@@ -84,6 +84,7 @@ export class AssetManager {
   private resetMemory(): void {
     this.objectUrls.forEach((u) => URL.revokeObjectURL(u));
     this.objectUrls.clear();
+    this.composites.forEach((u) => u && URL.revokeObjectURL(u));
     this.composites.clear();
     this.pending.clear();
     this.audioBuffers.clear();
@@ -116,11 +117,16 @@ export class AssetManager {
     return this.blobUrl(keys.frame(file));
   }
   async listFrames(): Promise<string[]> {
-    const all = await this.db.files.where("key").startsWith("frame:").primaryKeys();
-    return all.map((k) => k.slice("frame:".length));
+    const all = await this.db.files.where("key").startsWith(FRAME_PREFIX).primaryKeys();
+    return all.map((k) => k.slice(FRAME_PREFIX.length));
   }
 
   // -- tier 2: composited cards ------------------------------------
+  /** The cached image for a face: a URL, null (known unavailable), or undefined (not rendered yet). */
+  peekCardImage(face: CardFace): string | null | undefined {
+    return this.composites.get(faceSignature(face));
+  }
+
   /** Rendered card image for a given face, cached by state signature. */
   cardImage(face: CardFace): Promise<string | null> {
     const sig = faceSignature(face);
@@ -141,6 +147,8 @@ export class AssetManager {
         this.composites.set(sig, url);
         while (this.composites.size > COMPOSITE_LIMIT) {
           const oldest = this.composites.keys().next().value as string;
+          const evicted = this.composites.get(oldest);
+          if (evicted) URL.revokeObjectURL(evicted);
           this.composites.delete(oldest);
         }
         this.pending.delete(sig);

@@ -14,6 +14,7 @@ wording, and Adrenaline Rush, which no longer exists in the engine's card data.
 from __future__ import annotations
 
 import json
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,7 @@ from hearthstone.enums import GameTag
 DATA_FILE = Path(__file__).with_name("release_2014.json")
 
 
+@cache
 def load_release_data() -> dict[str, Any]:
     return json.loads(DATA_FILE.read_text())
 

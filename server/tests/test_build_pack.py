@@ -61,7 +61,7 @@ def run(tmp_path, host, extra=()):
         "--api", host, "--art-base", host, "--rate", "0", "--sunwell-assets", str(sunwell),
         "--audio-dir", str(audio), *extra,
     ])
-    return build_pack.build(args, {"CS2_029": 315, "EX1_116": 559})
+    return build_pack.build(args, {"CS2_029": {"dbfId": 315, "cost": 4}, "EX1_116": {"dbfId": 559, "cost": 4}})
 
 
 def test_builds_a_pack_with_the_documented_layout(tmp_path, host):
@@ -76,6 +76,8 @@ def test_builds_a_pack_with_the_documented_layout(tmp_path, host):
         cards = json.loads(z.read("cards.json"))
         assert {c["id"] for c in cards} == {"CS2_029", "EX1_116"}  # filtered to the pool
         assert {c["id"]: c["dbfId"] for c in cards} == {"CS2_029": 315, "EX1_116": 559}
+        assert {c["id"]: c["cost"] for c in cards} == {"CS2_029": 4, "EX1_116": 4}  # server values win
+        assert z.getinfo("art/CS2_029.jpg").compress_type == zipfile.ZIP_STORED
         manifest = json.loads(z.read("manifest.json"))
         assert manifest["build"] == "777" and manifest["counts"]["cards"] == 2
 
@@ -84,7 +86,7 @@ def test_downloads_are_cached(tmp_path, host):
     run(tmp_path, host)
     first = len(Handler.hits)
     run(tmp_path, host)
-    assert len(Handler.hits) == first or Handler.hits[first:] == ["/v1/512x/EX1_116.jpg"]  # 404s retry
+    assert Handler.hits[first:] == ["/v1/512x/EX1_116.jpg"]  # only the 404 is asked again; the rest is cached
 
 
 def test_stages_can_be_run_separately(tmp_path, host):

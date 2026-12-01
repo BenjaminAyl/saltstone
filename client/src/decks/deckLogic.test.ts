@@ -4,6 +4,7 @@ import type { HsCard } from "../assets/sunwellRenderer";
 import {
   DeckCodeError, addCard, canAdd, curve, emptyDeck, fromDeckCode, removeCard, splitKnown, toDeckCode, total, validate,
 } from "./deckLogic";
+import { SERVER_DRUID_CODE as SERVER_DRUID } from "./testFixtures";
 
 const card = (dbfId: number, over: Partial<HsCard> = {}): HsCard =>
   ({ id: `C${dbfId}`, dbfId, name: `Card ${dbfId}`, cardClass: "NEUTRAL", rarity: "COMMON", cost: dbfId % 9, ...over });
@@ -13,9 +14,6 @@ const POOL = [
   card(5, { rarity: "LEGENDARY" }), ...Array.from({ length: 20 }, (_, i) => card(100 + i)),
 ];
 const byDbf = new Map(POOL.map((c) => [c.dbfId!, c]));
-
-// A deck code produced by the Python server (server/starter_decks.py, Classic Midrange Druid).
-const SERVER_DRUID = "AAEBAZICBiTtA5MEtwaLCPkMDEBa+wH+AdkE+wS0BeYFigaaCOQIlg0AAA==";
 
 describe("adding and removing", () => {
   it("enforces copy limits, class and size", () => {

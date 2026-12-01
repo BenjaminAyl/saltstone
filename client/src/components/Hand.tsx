@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 
-import { Card } from "./Card";
+import { Card, handCardView } from "./Card";
 import type { HandCard, LegalPlay } from "../net/protocol";
 
 interface Props {
@@ -46,7 +46,7 @@ export function Hand({ cards, playable, selectedId, disabled, onCardClick, onDro
           >
             <Card
               size="hand"
-              card={{ entityId: c.entity_id, cardId: c.card_id, cost: c.cost, atk: c.atk, health: c.health, type: c.type }}
+              card={handCardView(c)}
               highlight={c.entity_id === selectedId ? "selected" : canPlay ? "playable" : null}
               onClick={() => onCardClick(c)}
               onPointerDown={canPlay && needsTarget ? (e) => onTargetPress(c, e) : undefined}

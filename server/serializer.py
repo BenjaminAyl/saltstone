@@ -104,17 +104,18 @@ def serialize_state(engine: GameEngine, viewer: int) -> dict[str, Any]:
     game = engine.game
     me, opp = engine.players[viewer], engine.players[1 - viewer]
     winner = engine.winner()
+    phase = engine.phase
     return {
-        "phase": engine.phase,
+        "phase": phase,
         "turn": game.turn,
         "current_seat": engine.players.index(game.current_player)
-        if engine.phase == "playing" and game.current_player in engine.players else None,
+        if phase == "playing" and game.current_player in engine.players else None,
         "winner_seat": engine.players.index(winner) if winner else None,
         "me": _player(me, viewer, own=True),
         "opponent": _player(opp, 1 - viewer, own=False),
         "mulligan_done": {
-            "me": not engine._mulligan_pending(me),
-            "opponent": not engine._mulligan_pending(opp),
+            "me": not engine.mulligan_pending(me),
+            "opponent": not engine.mulligan_pending(opp),
         },
     }
 
@@ -148,7 +149,7 @@ def legal_actions(engine: GameEngine, seat: int) -> dict[str, Any]:
                              "end_turn": False, "mulligan": None, "choice": None}
     if engine.finished:
         return legal
-    if engine._mulligan_pending(player):
+    if engine.mulligan_pending(player):
         legal["mulligan"] = {"card_ids": [c.entity_id for c in player.choice.cards]}
         return legal
     if engine.phase != "playing" or engine.game.current_player is not player:

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Board, type Highlight } from "./Board";
-import { Card } from "./Card";
+import { Card, handCardView } from "./Card";
 import { FxLayer } from "./FxLayer";
 import { Hand } from "./Hand";
 import { TargetingArrow } from "./TargetingArrow";
-import type { ClientAction, GameState, HandCard, Legal } from "../net/protocol";
+import type { ClientAction, GameState, HandCard, Legal, LegalPlay } from "../net/protocol";
 import { useFx } from "../playback/fx";
 
 type Pending =
@@ -32,6 +32,9 @@ const entityAt = (x: number, y: number, valid: Set<number>): number | undefined 
   }
   return undefined;
 };
+
+/** Where a minion goes when it is not dropped at a spot: the right end of the board. */
+const defaultPosition = (entry: LegalPlay): number | undefined => entry.positions?.at(-1);
 
 /** Board slot for a drop at screen-x: how many of my minions sit left of it. */
 export function slotFromX(x: number, centers: number[], positions: number[]): number {
@@ -115,7 +118,7 @@ export function GameView({ state, legal, busy, send, error, clearError }: Props)
     if (suppressClick.current) return;
     const entry = playById.get(c.entity_id);
     if (!myTurn || !entry) return;
-    const position = entry.positions ? entry.positions[entry.positions.length - 1] : undefined;
+    const position = defaultPosition(entry);
     if (entry.choices) setPending({ kind: "choose", cardId: c.entity_id, choices: entry.choices, position });
     else if (entry.targets.length > 0) setPending({ kind: "play", cardId: c.entity_id, targets: entry.targets, position });
     else sendPlay(c.entity_id, { position });
@@ -124,7 +127,7 @@ export function GameView({ state, legal, busy, send, error, clearError }: Props)
   const onCardTargetPress = (c: HandCard, e: React.PointerEvent<HTMLElement>) => {
     const entry = playById.get(c.entity_id);
     if (!entry || entry.choices) return; // Choose One goes through the click flow
-    const position = entry.positions ? entry.positions[entry.positions.length - 1] : undefined;
+    const position = defaultPosition(entry);
     beginArrow(e, entry.targets, (id) => sendPlay(c.entity_id, { target_id: id, position }));
   };
 
@@ -226,7 +229,7 @@ export function GameView({ state, legal, busy, send, error, clearError }: Props)
           <div className="flex gap-3">
             {hand.filter((c) => legal.mulligan!.card_ids.includes(c.entity_id)).map((c) => (
               <Card key={c.entity_id} size="mulligan"
-                card={{ entityId: c.entity_id, cardId: c.card_id, cost: c.cost, atk: c.atk, health: c.health, type: c.type }}
+                card={handCardView(c)}
                 highlight={swap.has(c.entity_id) ? "target" : null}
                 onClick={() => setSwap((s) => { const n = new Set(s); if (n.has(c.entity_id)) n.delete(c.entity_id); else n.add(c.entity_id); return n; })} />
             ))}

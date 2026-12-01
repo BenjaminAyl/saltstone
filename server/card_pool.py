@@ -10,13 +10,10 @@ cards now live in the Hall of Fame set, which is why the pool is a list of IDs.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
 
 from hearthstone.enums import CardClass, CardSet, Rarity
 
 import classic2014
-
-POOL_SETS = (CardSet.BASIC, CardSet.EXPERT1)  # historical; the pool itself is release_2014.json
 
 # Your own tweaks on top of the 2014 release data: card_id -> {GameTag name: value},
 # e.g. {"EX1_116": {"COST": 5}}. Empty by default.
@@ -32,6 +29,7 @@ class PoolCard:
     rarity: Rarity
     card_set: CardSet
     cost: int
+    max_copies: int  # 1 for Legendaries, else 2 (from the card data)
 
     @property
     def legendary(self) -> bool:
@@ -83,6 +81,7 @@ def build_pool() -> CardPool:
             rarity=c.rarity,
             card_set=c.card_set,
             cost=c.cost,
+            max_copies=c.max_count_in_deck,
         )
         pool.by_id[card_id] = pc
         pool.by_dbf[pc.dbf_id] = pc

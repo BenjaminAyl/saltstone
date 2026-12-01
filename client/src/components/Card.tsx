@@ -1,5 +1,7 @@
 import { forwardRef } from "react";
 
+import type { HandCard, MinionState } from "../net/protocol";
+
 import { assets } from "../assets/AssetManager";
 import { useCardImage } from "../assets/useAssets";
 
@@ -32,7 +34,7 @@ const SIZES = {
   mulligan: "w-40 h-56",
 };
 
-const RING = {
+export const RING = {
   target: "ring-4 ring-red-500 cursor-crosshair",
   playable: "ring-4 ring-emerald-400 cursor-pointer",
   selected: "ring-4 ring-amber-300",
@@ -101,3 +103,14 @@ export function tagsOf(m: unknown): string[] {
   const rec = m as Record<string, unknown>;
   return TAG_ORDER.filter(([k]) => rec[k]).map(([, label]) => label);
 }
+
+/** View of a card in hand (or the mulligan). */
+export const handCardView = (c: HandCard): CardView => ({
+  entityId: c.entity_id, cardId: c.card_id, cost: c.cost, atk: c.atk, health: c.health, type: c.type,
+});
+
+/** View of a minion on the board, with its live stats and keyword tags. */
+export const minionView = (m: MinionState): CardView => ({
+  entityId: m.entity_id, cardId: m.card_id, cost: m.cost, atk: m.atk, health: m.health,
+  maxHealth: m.max_health, damaged: m.damaged, silenced: m.silenced, tags: tagsOf(m), type: "MINION",
+});

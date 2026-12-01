@@ -32,7 +32,7 @@ export default function App() {
     window.addEventListener("keydown", key);
     document.addEventListener("visibilitychange", vis);
     return () => { window.removeEventListener("keydown", key); document.removeEventListener("visibilitychange", vis); };
-  }, [flow]);
+  }, [flow.skip]);
 
   if (!ready) return null;
   const inGame = flow.display !== null;

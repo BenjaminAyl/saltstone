@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 
-import { type SaltDB, keys } from "./db";
+import { type AudioType, type KV, type SaltDB, keys } from "./db";
 
 export interface PackManifest {
   version: number;
@@ -64,6 +64,11 @@ export async function importPack(
 
   const work = entries.filter((f) => f.name !== "cards.json" && f.name !== "manifest.json");
   let done = 0;
+  let batch: KV[] = [];
+  const flush = async () => {
+    if (batch.length) await db.files.bulkPut(batch); // one transaction per batch, not per file
+    batch = [];
+  };
   for (const entry of work) {
     let m: RegExpMatchArray | null;
     let key: string | null = null;
@@ -71,18 +76,20 @@ export async function importPack(
       key = keys.art(m[1]);
       counts.art++;
     } else if ((m = entry.name.match(AUDIO_RE))) {
-      key = `audio:${m[1]}:${m[2][0].toUpperCase()}${m[2].slice(1).toLowerCase()}`;
+      key = keys.audio(m[1], (m[2][0].toUpperCase() + m[2].slice(1).toLowerCase()) as AudioType);
       counts.audio++;
     } else if ((m = entry.name.match(FRAME_RE))) {
       key = keys.frame(m[1]);
       counts.frames++;
     }
     if (key) {
-      const data = await entry.async("arraybuffer");
-      await db.files.put({ key, value: new Blob([data], { type: mimeOf(entry.name) }) });
+      const blob = await entry.async("blob");
+      batch.push({ key, value: blob.slice(0, blob.size, mimeOf(entry.name)) }); // retype without copying
+      if (batch.length >= 200) await flush();
     }
     onProgress?.(++done, work.length);
   }
+  await flush();
 
   if (counts.art === 0) warnings.push("No card art found: cards will use the text fallback");
   if (counts.frames === 0) warnings.push("No frames found: composited cards are unavailable");

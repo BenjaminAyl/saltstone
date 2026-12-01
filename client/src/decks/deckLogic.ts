@@ -16,6 +16,10 @@ export interface Deck {
 
 export interface Problem { code: string; message: string; cards?: string[] }
 
+/** Collection order: cheapest first, then by name. */
+export const byCostThenName = (a?: HsCard, b?: HsCard): number =>
+  (a?.cost ?? 99) - (b?.cost ?? 99) || (a?.name ?? "").localeCompare(b?.name ?? "");
+
 export const emptyDeck = (cls: ClassName): Deck => ({ cls, counts: new Map() });
 export const total = (d: Deck): number => [...d.counts.values()].reduce((a, b) => a + b, 0);
 export const limitFor = (c: HsCard): number => (c.rarity === "LEGENDARY" ? 1 : 2);

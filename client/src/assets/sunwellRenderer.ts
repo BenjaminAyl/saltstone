@@ -76,10 +76,8 @@ export class SunwellRenderer {
     try {
       const names = await this.assets.listFrames();
       if (names.length === 0) return false;
-      for (const n of names) {
-        const url = await this.assets.frameUrl(n);
-        if (url) this.frameUrls.set(n, url);
-      }
+      const urls = await Promise.all(names.map((n) => this.assets.frameUrl(n)));
+      names.forEach((n, i) => { if (urls[i]) this.frameUrls.set(n, urls[i]!); });
       await this.loadFonts();
       this.patchImage();
       // sunwell's dependencies expect Node's Buffer to exist in the browser
@@ -105,17 +103,16 @@ export class SunwellRenderer {
   }
 
   private async loadFonts(): Promise<void> {
-    for (const [name, url] of this.frameUrls) {
-      if (!/\.(ttf|otf|woff2?)$/i.test(name)) continue;
-      const family = name.replace(/\.[^.]+$/, "");
+    const fonts = [...this.frameUrls].filter(([name]) => /\.(ttf|otf|woff2?)$/i.test(name));
+    await Promise.all(fonts.map(async ([name, url]) => {
       try {
-        const face = new FontFace(family, `url(${url})`);
+        const face = new FontFace(name.replace(/\.[^.]+$/, ""), `url(${url})`);
         await face.load();
         document.fonts.add(face);
       } catch {
         /* a bad font only degrades text rendering */
       }
-    }
+    }));
   }
 
   private patchImage(): void {
@@ -141,7 +138,7 @@ export class SunwellRenderer {
     window.Image = FrameImage as unknown as typeof Image;
   }
 
-  /** Returns a data URL of the composited card, or null if unavailable. */
+  /** Returns an object URL of the composited card, or null if unavailable. */
   async render(meta: HsCard, face: CardFace, artUrl: string | null): Promise<string | null> {
     this.starting ??= this.start();
     if (!(await this.starting) || !this.sunwell) return null;
@@ -171,11 +168,8 @@ export class SunwellRenderer {
           canvas,
           () => {
             clearTimeout(timer);
-            try {
-              resolve(canvas.toDataURL("image/png"));
-            } catch {
-              resolve(null);
-            }
+            // an object URL, not a base64 data URL: no big string encoded on the main thread
+            canvas.toBlob((b) => resolve(b ? URL.createObjectURL(b) : null), "image/png");
           },
         );
       } catch {

@@ -50,6 +50,11 @@ class Room:
         return None
 
 
+async def _send_all(room: "Room", updates: dict[int, dict[str, Any]]) -> None:
+    """Send per-seat messages concurrently so one slow socket does not delay the other."""
+    await asyncio.gather(*(_send(room.seats[i], msg) for i, msg in updates.items()))
+
+
 async def _send(seat: Seat, msg: dict[str, Any]) -> None:
     if seat.conn is None:
         return
@@ -119,8 +124,7 @@ class RoomManager:
                 updates = room.session.apply(idx, {"type": "concede"})
             except ActionError:
                 return
-            for i, upd in updates.items():
-                await _send(room.seats[i], upd)
+            await _send_all(room, updates)
 
     # -- messages ------------------------------------------------------
     async def handle(self, room_id: str, seat_idx: int, msg: Any) -> None:
@@ -190,15 +194,13 @@ class RoomManager:
         except ActionError as exc:
             await _send(seat, error(exc.code, exc.message, rid))
             return
-        for i, upd in updates.items():
-            await _send(room.seats[i], upd)
+        await _send_all(room, updates)
 
     async def _broadcast_room(self, room: Room) -> None:
         phase = room.session.engine.phase if room.session else "lobby"
-        for i, s in enumerate(room.seats):
-            await _send(s, {
-                "v": PROTOCOL_VERSION, "type": "room", "room_id": room.room_id,
-                "seat": i, "phase": phase,
-                "players": [{"name": p.name, "ready": p.ready,
-                             "connected": p.conn is not None} for p in room.seats],
-            })
+        players = [{"name": p.name, "ready": p.ready, "connected": p.conn is not None} for p in room.seats]
+        await _send_all(room, {
+            i: {"v": PROTOCOL_VERSION, "type": "room", "room_id": room.room_id,
+                "seat": i, "phase": phase, "players": players}
+            for i in range(len(room.seats))
+        })
