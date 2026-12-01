@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Board, type Highlight } from "./Board";
-import { Hand } from "./Hand";
 import { Card } from "./Card";
+import { FxLayer } from "./FxLayer";
+import { Hand } from "./Hand";
+import { TargetingArrow } from "./TargetingArrow";
 import type { ClientAction, GameState, HandCard, Legal } from "../net/protocol";
+import { useFx } from "../playback/fx";
 
 type Pending =
   | { kind: "play"; cardId: number; targets: number[]; position?: number; choice?: number }
@@ -14,15 +17,36 @@ type Pending =
 interface Props {
   state: GameState;
   legal: Legal;
+  busy: boolean;
   send: (a: ClientAction) => void;
   error: { code: string; message: string } | null;
   clearError: () => void;
 }
 
-export function GameView({ state, legal, send, error, clearError }: Props) {
+interface Arrow { from: { x: number; y: number }; to: { x: number; y: number }; valid: boolean }
+
+const entityAt = (x: number, y: number, valid: Set<number>): number | undefined => {
+  for (const el of document.elementsFromPoint(x, y)) {
+    const id = Number((el.closest("[data-entity]") as HTMLElement | null)?.dataset.entity);
+    if (valid.has(id)) return id;
+  }
+  return undefined;
+};
+
+/** Board slot for a drop at screen-x: how many of my minions sit left of it. */
+export function slotFromX(x: number, centers: number[], positions: number[]): number {
+  const idx = centers.filter((c) => c < x).length;
+  return positions.includes(idx) ? idx : positions[positions.length - 1] ?? 0;
+}
+
+export function GameView({ state, legal, busy, send, error, clearError }: Props) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [swap, setSwap] = useState<Set<number>>(new Set());
-  const myTurn = state.phase === "playing" && state.current_seat === state.me.seat;
+  const [arrow, setArrow] = useState<Arrow | null>(null);
+  const [dragTargets, setDragTargets] = useState<Set<number>>(new Set());
+  const suppressClick = useRef(false);
+  const fx = useFx();
+  const myTurn = state.phase === "playing" && state.current_seat === state.me.seat && !busy;
 
   // A new server state invalidates any half-finished selection.
   useEffect(() => setPending(null), [state.turn, state.me.hand?.length, state.me.mana, state.phase]);
@@ -35,14 +59,15 @@ export function GameView({ state, legal, send, error, clearError }: Props) {
   const playById = useMemo(() => new Map(legal.play.map((p) => [p.card_id, p])), [legal]);
   const attackById = useMemo(() => new Map(legal.attack.map((a) => [a.attacker_id, a])), [legal]);
 
-  const targetSet = new Set<number>(
-    pending && pending.kind !== "choose" ? pending.targets : [],
-  );
+  const targetSet = new Set<number>([
+    ...(pending && pending.kind !== "choose" ? pending.targets : []),
+    ...dragTargets,
+  ]);
 
   const highlightOf = (id: number): Highlight => {
     if (targetSet.has(id)) return "target";
     if (pending?.kind === "attack" && pending.attackerId === id) return "selected";
-    if (!pending && myTurn && attackById.has(id)) return "attacker";
+    if (!pending && dragTargets.size === 0 && myTurn && attackById.has(id)) return "attacker";
     return null;
   };
 
@@ -51,21 +76,74 @@ export function GameView({ state, legal, send, error, clearError }: Props) {
     setPending(null);
   };
 
+  /** Press-drag-release arrow. A short press falls through to the click flow. */
+  const beginArrow = (e: React.PointerEvent<HTMLElement>, targets: number[], onDrop: (id: number) => void) => {
+    if (!myTurn || targets.length === 0 || e.button !== 0) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const from = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    const start = { x: e.clientX, y: e.clientY };
+    const valid = new Set(targets);
+    let moved = false;
+    const move = (ev: PointerEvent) => {
+      if (!moved && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) > 10) {
+        moved = true;
+        setDragTargets(valid);
+        setPending(null);
+      }
+      if (moved) {
+        setArrow({ from, to: { x: ev.clientX, y: ev.clientY },
+                   valid: entityAt(ev.clientX, ev.clientY, valid) !== undefined });
+      }
+    };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setArrow(null);
+      setDragTargets(new Set());
+      if (!moved) return;
+      suppressClick.current = true;
+      setTimeout(() => { suppressClick.current = false; }, 0);
+      const id = entityAt(ev.clientX, ev.clientY, valid);
+      if (id !== undefined) onDrop(id);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  // ---- hand -----------------------------------------------------------
   const onCard = (c: HandCard) => {
+    if (suppressClick.current) return;
     const entry = playById.get(c.entity_id);
     if (!myTurn || !entry) return;
     const position = entry.positions ? entry.positions[entry.positions.length - 1] : undefined;
-    if (entry.choices) {
-      setPending({ kind: "choose", cardId: c.entity_id, choices: entry.choices, position });
-    } else if (entry.targets.length > 0) {
-      setPending({ kind: "play", cardId: c.entity_id, targets: entry.targets, position });
-    } else {
-      sendPlay(c.entity_id, { position });
-    }
+    if (entry.choices) setPending({ kind: "choose", cardId: c.entity_id, choices: entry.choices, position });
+    else if (entry.targets.length > 0) setPending({ kind: "play", cardId: c.entity_id, targets: entry.targets, position });
+    else sendPlay(c.entity_id, { position });
   };
 
+  const onCardTargetPress = (c: HandCard, e: React.PointerEvent<HTMLElement>) => {
+    const entry = playById.get(c.entity_id);
+    if (!entry || entry.choices) return; // Choose One goes through the click flow
+    const position = entry.positions ? entry.positions[entry.positions.length - 1] : undefined;
+    beginArrow(e, entry.targets, (id) => sendPlay(c.entity_id, { target_id: id, position }));
+  };
+
+  const onDropPlay = (c: HandCard, point: { x: number; y: number }) => {
+    const entry = playById.get(c.entity_id);
+    if (!myTurn || !entry) return;
+    let position: number | undefined;
+    if (entry.positions) {
+      const centers = [...document.querySelectorAll<HTMLElement>('[data-testid="my-board"] [data-entity]')]
+        .map((n) => { const r = n.getBoundingClientRect(); return r.left + r.width / 2; })
+        .sort((a, b) => a - b);
+      position = slotFromX(point.x, centers, entry.positions);
+    }
+    sendPlay(c.entity_id, { position });
+  };
+
+  // ---- board ------------------------------------------------------------
   const onEntity = (id: number) => {
-    if (!myTurn) return;
+    if (suppressClick.current || !myTurn) return;
     if (pending && pending.kind !== "choose") {
       if (!targetSet.has(id)) return setPending(null);
       if (pending.kind === "play") sendPlay(pending.cardId, { target_id: id, position: pending.position, choice: pending.choice });
@@ -77,6 +155,12 @@ export function GameView({ state, legal, send, error, clearError }: Props) {
     if (a) setPending({ kind: "attack", attackerId: id, targets: a.targets });
   };
 
+  const onEntityPress = (id: number, e: React.PointerEvent<HTMLElement>) => {
+    const a = attackById.get(id);
+    if (!a || pending) return;
+    beginArrow(e, a.targets, (target) => send({ type: "attack", attacker_id: id, target_id: target }));
+  };
+
   const onPower = () => {
     if (!myTurn || !legal.hero_power) return;
     if (legal.hero_power.targets.length) setPending({ kind: "power", targets: legal.hero_power.targets });
@@ -86,34 +170,38 @@ export function GameView({ state, legal, send, error, clearError }: Props) {
   const hand = state.me.hand ?? [];
   const selectedCard = pending && "cardId" in pending ? pending.cardId : null;
   const power = state.me.hero.power;
+  const turnText = state.phase === "mulligan" ? "Mulligan" : state.current_seat === state.me.seat ? "Your turn" : "Opponent's turn";
 
   return (
-    <div className="max-w-6xl mx-auto p-4 flex flex-col gap-3" data-testid="game">
+    <div className="max-w-6xl mx-auto p-4 flex flex-col gap-3" data-testid="game" data-busy={busy}>
       <div className="flex justify-between text-sm text-stone-400">
-        <span data-testid="turn-banner">
-          Turn {state.turn} · {state.phase === "mulligan" ? "Mulligan" : myTurn ? "Your turn" : "Opponent's turn"}
-        </span>
+        <span data-testid="turn-banner">Turn {state.turn} · {turnText}</span>
         {pending && <span className="text-amber-300">Choose a target (Esc to cancel)</span>}
+        {busy && <span className="text-stone-500">Space to skip animations</span>}
       </div>
 
-      <Board me={state.me} opponent={state.opponent} highlightOf={highlightOf} onEntityClick={onEntity} />
+      <Board me={state.me} opponent={state.opponent} ghosts={fx.ghosts} summoned={fx.summoned} dying={fx.dying}
+        shake={fx.shake} highlightOf={highlightOf} onEntityClick={onEntity} onEntityPress={onEntityPress} />
 
       <div className="flex items-end justify-between">
-        <button data-testid="hero-power" onClick={onPower} disabled={!legal.hero_power}
+        <button data-testid="hero-power" onClick={onPower} disabled={!myTurn || !legal.hero_power}
           className="px-3 py-2 rounded bg-indigo-700 disabled:opacity-40 text-sm">
           Hero power{power ? ` (${power.cost})` : ""}{power?.used ? " · used" : ""}
         </button>
-        <Hand cards={hand} playableIds={new Set(legal.play.map((p) => p.card_id))}
-          selectedId={selectedCard} onCardClick={onCard} />
-        <button data-testid="end-turn" onClick={() => send({ type: "end_turn" })} disabled={!legal.end_turn}
+        <Hand cards={hand} playable={playById} selectedId={selectedCard} disabled={!myTurn}
+          onCardClick={onCard} onDropPlay={onDropPlay} onTargetPress={onCardTargetPress} />
+        <button data-testid="end-turn" onClick={() => send({ type: "end_turn" })} disabled={!myTurn || !legal.end_turn}
           className="px-4 py-3 rounded bg-emerald-600 disabled:opacity-40 font-semibold">
           End turn
         </button>
       </div>
 
+      {arrow && <TargetingArrow from={arrow.from} to={arrow.to} valid={arrow.valid} />}
+      <FxLayer />
+
       {error && (
         <div role="alert" data-testid="error-toast" onClick={clearError}
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-red-700 px-4 py-2 rounded shadow cursor-pointer">
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-red-700 px-4 py-2 rounded shadow cursor-pointer z-50">
           {error.message}
         </div>
       )}
@@ -140,7 +228,7 @@ export function GameView({ state, legal, send, error, clearError }: Props) {
               <Card key={c.entity_id} size="mulligan"
                 card={{ entityId: c.entity_id, cardId: c.card_id, cost: c.cost, atk: c.atk, health: c.health, type: c.type }}
                 highlight={swap.has(c.entity_id) ? "target" : null}
-                onClick={() => setSwap((s) => { const n = new Set(s); n.has(c.entity_id) ? n.delete(c.entity_id) : n.add(c.entity_id); return n; })} />
+                onClick={() => setSwap((s) => { const n = new Set(s); if (n.has(c.entity_id)) n.delete(c.entity_id); else n.add(c.entity_id); return n; })} />
             ))}
           </div>
           <button data-testid="confirm-mulligan" className="mt-4 px-4 py-2 rounded bg-emerald-600"
@@ -149,11 +237,9 @@ export function GameView({ state, legal, send, error, clearError }: Props) {
           </button>
         </Overlay>
       )}
-      {state.phase === "mulligan" && !legal.mulligan && (
-        <Overlay title="Waiting for your opponent to mulligan…" />
-      )}
+      {state.phase === "mulligan" && !legal.mulligan && <Overlay title="Waiting for your opponent to mulligan…" />}
 
-      {state.phase === "finished" && (
+      {state.phase === "finished" && !busy && (
         <Overlay title={state.winner_seat === state.me.seat ? "Victory!" : state.winner_seat === null ? "Draw" : "Defeat"} />
       )}
     </div>

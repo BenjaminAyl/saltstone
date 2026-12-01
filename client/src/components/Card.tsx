@@ -22,6 +22,7 @@ interface Props {
   highlight?: "target" | "playable" | "selected" | "attacker" | null;
   exhausted?: boolean;
   onClick?: () => void;
+  onPointerDown?: (e: React.PointerEvent<HTMLElement>) => void;
   className?: string;
 }
 
@@ -40,7 +41,7 @@ const RING = {
 
 /** One card, everywhere. Uses the composited image when available, else a CSS card. */
 export const Card = forwardRef<HTMLDivElement, Props>(function Card(
-  { card, size = "hand", highlight = null, exhausted, onClick, className = "" }, ref,
+  { card, size = "hand", highlight = null, exhausted, onClick, onPointerDown, className = "" }, ref,
 ) {
   const face = card.atk !== undefined || card.cost !== undefined ? {
     cardId: card.cardId, cost: card.cost ?? 0, atk: card.atk ?? 0, hp: card.health ?? 0,
@@ -48,11 +49,11 @@ export const Card = forwardRef<HTMLDivElement, Props>(function Card(
   } : null;
   const image = useCardImage(face);
   const meta = assets.cardMeta(card.cardId);
-  const frame = `${SIZES[size]} rounded-lg select-none relative shrink-0 ${highlight ? RING[highlight] : ""} ${exhausted ? "opacity-70" : ""} ${className}`;
+  const frame = `${SIZES[size]} rounded-lg select-none touch-none relative shrink-0 ${highlight ? RING[highlight] : ""} ${exhausted ? "opacity-70" : ""} ${className}`;
 
   if (image) {
     return (
-      <div ref={ref} className={frame} onClick={onClick} data-entity={card.entityId} data-card={card.cardId}>
+      <div ref={ref} className={frame} onClick={onClick} onPointerDown={onPointerDown} data-entity={card.entityId} data-card={card.cardId}>
         <img src={image} alt={meta?.name ?? card.cardId} draggable={false} className="w-full h-full object-contain" />
       </div>
     );
@@ -61,7 +62,7 @@ export const Card = forwardRef<HTMLDivElement, Props>(function Card(
   const isMinion = card.type === undefined || card.type === "MINION";
   const compact = size === "board";
   return (
-    <div ref={ref} onClick={onClick} data-entity={card.entityId} data-card={card.cardId}
+    <div ref={ref} onClick={onClick} onPointerDown={onPointerDown} data-entity={card.entityId} data-card={card.cardId}
       className={`${frame} bg-stone-800 border border-stone-600 text-stone-100 p-1.5 flex flex-col overflow-hidden`}>
       {card.cost !== undefined && (
         <span className="absolute top-0.5 left-0.5 w-7 h-7 rounded-full bg-sky-600 border-2 border-sky-200 grid place-items-center font-bold text-sm shadow">

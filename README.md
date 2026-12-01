@@ -22,6 +22,21 @@ More soak games: `SOAK_GAMES=300 python -m pytest tests/test_soak.py`.
 Join a room by sending `{"type": "join", "deck_code": "<deck code>"}`
 or `{"type": "join", "starter": "druid" | "warrior"}`.
 
+## Client
+
+```bash
+cd client
+npm install            # canvas is stubbed (sunwell only needs it in Node)
+npm run dev            # http://localhost:5173, proxies /ws to the server on :8000
+npm test               # unit tests (asset layer, event player, step handler)
+npm run e2e            # Playwright: two browsers play through the real server
+```
+
+Without an asset pack the game uses styled text cards. An imported pack (a `.zip`
+with `cards.json`, `art/`, `frames/`, `audio/`) is stored in the browser's IndexedDB.
+Space skips animations. Cards can be clicked or dragged; dragging from an attacker or
+a targeted card draws the targeting arrow.
+
 ## Layout
 
 - `server/` rules, protocol, rooms, serialization, tests

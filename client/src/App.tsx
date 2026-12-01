@@ -7,12 +7,14 @@ import { GameView } from "./components/GameView";
 import { Lobby } from "./components/Lobby";
 import { SettingsMenu } from "./components/SettingsMenu";
 import { useGameSocket } from "./net/useGameSocket";
+import { useGameFlow } from "./playback/useGameFlow";
 
 export default function App() {
   const [ready, setReady] = useState(false);
   const [importing, setImporting] = useState(false);
   const { hasPack } = useAssetState();
-  const sock = useGameSocket();
+  const flow = useGameFlow();
+  const sock = useGameSocket(flow.handlers);
 
   useEffect(() => {
     void assets.init().then(() => {
@@ -21,15 +23,23 @@ export default function App() {
     });
   }, []);
 
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.code === "Space" && flow.skip();
+    const vis = () => document.hidden && flow.skip();
+    window.addEventListener("keydown", key);
+    document.addEventListener("visibilitychange", vis);
+    return () => { window.removeEventListener("keydown", key); document.removeEventListener("visibilitychange", vis); };
+  }, [flow]);
+
   if (!ready) return null;
-  const inGame = sock.serverState !== null && sock.legal !== null;
+  const inGame = flow.display !== null;
 
   return (
     <>
       <SettingsMenu onImport={() => setImporting(true)} />
       {importing && <AssetImportModal onClose={() => setImporting(false)} />}
       {inGame ? (
-        <GameView state={sock.serverState!} legal={sock.legal!} send={sock.send}
+        <GameView state={flow.display!.state} legal={flow.display!.legal} busy={flow.busy} send={sock.send}
           error={sock.error} clearError={sock.clearError} />
       ) : (
         <Lobby status={sock.status} room={sock.room} error={sock.error} onJoin={sock.connect} />
