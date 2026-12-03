@@ -1,0 +1,29 @@
+# Copyrighted / user-supplied material: never commit
+/assets
+/data
+*.zip
+*.ogg
+*.png
+*.jpg
+*.ttf
+
+# Python
+.venv
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+client/dist/
+
+# Misc
+.env
+.DS_Store
+
+# Playwright
+test-results/
+playwright-report/
